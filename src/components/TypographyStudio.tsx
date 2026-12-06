@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FontPairing } from '@/lib/brand-engine';
-import { Type, Sparkles, Sliders, ExternalLink, Copy, Check } from 'lucide-react';
+import { Type, Sparkles, Copy, Check } from 'lucide-react';
 
 interface TypographyStudioProps {
   pairing: FontPairing;

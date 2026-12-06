@@ -137,7 +137,7 @@ export default function Index() {
     }));
   };
 
-  const isCurrentKitSaved = savedKits.some((k) => k.id === currentKit.id || k.brandName === currentKit.brandName);
+  const isCurrentKitSaved = savedKits.some((k) => k.brandName === currentKit.brandName);
 
   const toggleSaveKit = () => {
     if (isCurrentKitSaved) {
@@ -483,7 +483,6 @@ export default function Index() {
           fontPairing={currentKit.fontPairing}
           logo={currentKit.logoDirections[0]}
           brandName={currentKit.brandName}
-          tagline={currentKit.tagline}
         />
       </main>
 
@@ -553,6 +552,9 @@ export default function Index() {
                       <button
                         onClick={() => {
                           setCurrentKit(kit);
+                          setIdeaInput(kit.businessIdea);
+                          setCustomBrandName('');
+                          setShowAdvanced(false);
                           setIsArchiveOpen(false);
                         }}
                         className="px-3 py-1.5 bg-[#E4572E] text-white border border-[#171513] rounded-lg text-xs font-mono font-bold hover:bg-[#C2411A] transition-colors"

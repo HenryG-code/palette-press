@@ -8,7 +8,6 @@ interface SocialStudioProps {
   fontPairing: FontPairing;
   logo: LogoDirection;
   brandName: string;
-  tagline: string;
 }
 
 export const SocialStudio: React.FC<SocialStudioProps> = ({
@@ -17,7 +16,6 @@ export const SocialStudio: React.FC<SocialStudioProps> = ({
   fontPairing,
   logo,
   brandName,
-  tagline,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [themeMode, setThemeMode] = useState<'brand' | 'dark' | 'light'>('brand');
@@ -25,9 +23,8 @@ export const SocialStudio: React.FC<SocialStudioProps> = ({
 
   // Extract color roles
   const primaryColor = activePalette.swatches.find((s) => s.role === 'Primary')?.hex || '#E4572E';
-  const accentColor = activePalette.swatches.find((s) => s.role === 'Accent')?.hex || '#F4A261';
-  const canvasColor = activePalette.swatches.find((s) => s.role === 'Canvas')?.hex || '#FAF7F0';
   const inkColor = activePalette.swatches.find((s) => s.role === 'Ink')?.hex || '#171513';
+  const canvasColor = activePalette.swatches.find((s) => s.role === 'Canvas')?.hex || '#FAF7F0';
   const neutralColor = activePalette.swatches.find((s) => s.role === 'Neutral')?.hex || '#EFECE1';
 
   const getCardTheme = () => {

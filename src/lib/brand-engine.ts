@@ -113,9 +113,94 @@ function createSwatch(name: string, hex: string, role: ColorSwatch['role']): Col
     hex,
     rgb: rgbToString(rgb.r, rgb.g, rgb.b),
     role,
-    contrastOnLight: contrastWithWhite < 3 ? 'pass' : 'fail', // high contrast against white means text passes
-    contrastOnDark: contrastWithBlack < 3 ? 'pass' : 'fail',
+    // contrastOnLight: can this color be read as text on a light background? (vs white)
+    contrastOnLight: contrastWithWhite >= 3 ? 'pass' : 'fail',
+    // contrastOnDark: can this color be read as text on a dark background? (vs near-black)
+    contrastOnDark: contrastWithBlack >= 3 ? 'pass' : 'fail',
   };
+}
+
+// RGB <-> HSL helpers for tone variation
+export function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const { r, g, b } = hexToRgb(hex);
+  const rf = r / 255;
+  const gf = g / 255;
+  const bf = b / 255;
+  const max = Math.max(rf, gf, bf);
+  const min = Math.min(rf, gf, bf);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case rf:
+        h = (gf - bf) / d + (gf < bf ? 6 : 0);
+        break;
+      case gf:
+        h = (bf - rf) / d + 2;
+        break;
+      case bf:
+        h = (rf - gf) / d + 4;
+        break;
+    }
+    h /= 6;
+  }
+
+  return { h: h * 360, s: s * 100, l: l * 100 };
+}
+
+export function hslToHex(h: number, s: number, l: number): string {
+  h /= 360;
+  s /= 100;
+  l /= 100;
+  let r: number, g: number, b: number;
+
+  if (s === 0) {
+    r = g = b = l;
+  } else {
+    const hue2rgb = (p: number, q: number, t: number) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1 / 3);
+    g = hue2rgb(p, q, h);
+    b = hue2rgb(p, q, h - 1 / 3);
+  }
+
+  const toHex = (v: number) => {
+    const hv = Math.round(v * 255)
+      .toString(16)
+      .padStart(2, '0');
+    return hv;
+  };
+
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
+
+export function shiftHue(hex: string, degrees: number): string {
+  const hsl = hexToHsl(hex);
+  let newH = hsl.h + degrees;
+  newH = ((newH % 360) + 360) % 360;
+  return hslToHex(newH, hsl.s, hsl.l);
+}
+
+// Escape HTML entities to prevent XSS when rendering user-derived text into SVG
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 // Deterministic seedable RNG
@@ -288,9 +373,32 @@ export function analyzeBusinessIdea(idea: string): {
   };
 }
 
-// Generate 4 rich color palettes
+// Generate 4 rich color palettes with seed-driven tone variation
 export function generatePalettes(categoryKey: string, seed: string): BrandPalette[] {
   const cat = CATEGORY_MAP[categoryKey] || DEFAULT_CATEGORY;
+  const rng = seedRandom(seed);
+
+  // Seed-driven hue shift per palette theme (-12 to +12 degrees)
+  const shiftFor = (theme: string) => {
+    const shifts: Record<string, number> = {
+      hero: (rng() - 0.5) * 24,
+      minimal: (rng() - 0.5) * 24,
+      electric: (rng() - 0.5) * 24,
+      dark: (rng() - 0.5) * 24,
+    };
+    return shifts[theme] || 0;
+  };
+
+  const buildSwatches = (hues: string[], theme: string): ColorSwatch[] => {
+    const shift = shiftFor(theme);
+    return [
+      createSwatch('Signal Brand', shiftHue(hues[0], shift), 'Primary'),
+      createSwatch('Secondary Accent', shiftHue(hues[1], shift * 0.6), 'Accent'),
+      createSwatch('Paper Canvas', shiftHue(hues[2], shift * 0.3), 'Canvas'),
+      createSwatch('Deep Ink', shiftHue(hues[3], shift * 0.8), 'Ink'),
+      createSwatch('Warm Tint', shiftHue(hues[4], shift * 0.4), 'Neutral'),
+    ];
+  };
 
   return [
     {
@@ -298,52 +406,28 @@ export function generatePalettes(categoryKey: string, seed: string): BrandPalett
       name: 'Hero Identity',
       theme: 'hero',
       description: 'Primary studio poster palette with high-contrast signal colors and tactile background canvas.',
-      swatches: [
-        createSwatch('Signal Brand', cat.paletteHues.hero[0], 'Primary'),
-        createSwatch('Secondary Accent', cat.paletteHues.hero[1], 'Accent'),
-        createSwatch('Paper Canvas', cat.paletteHues.hero[2], 'Canvas'),
-        createSwatch('Deep Ink', cat.paletteHues.hero[3], 'Ink'),
-        createSwatch('Warm Tint', cat.paletteHues.hero[4], 'Neutral'),
-      ],
+      swatches: buildSwatches(cat.paletteHues.hero, 'hero'),
     },
     {
       id: 'minimal',
       name: 'Editorial Minimalist',
       theme: 'minimal',
       description: 'Quiet, understated shades calibrated for stationary, letterpress packaging, and editorial publications.',
-      swatches: [
-        createSwatch('Charcoal Lead', cat.paletteHues.minimal[0], 'Primary'),
-        createSwatch('Muted Slate', cat.paletteHues.minimal[1], 'Accent'),
-        createSwatch('Pure Cream', cat.paletteHues.minimal[2], 'Canvas'),
-        createSwatch('Printer Ink', cat.paletteHues.minimal[3], 'Ink'),
-        createSwatch('Fog Tone', cat.paletteHues.minimal[4], 'Neutral'),
-      ],
+      swatches: buildSwatches(cat.paletteHues.minimal, 'minimal'),
     },
     {
       id: 'electric',
       name: 'High-Impact Electric',
       theme: 'electric',
       description: 'Vibrant pop tones engineered for social feeds, digital ads, neon stickers, and product drops.',
-      swatches: [
-        createSwatch('Electric Primary', cat.paletteHues.electric[0], 'Primary'),
-        createSwatch('Vivid Signal', cat.paletteHues.electric[1], 'Accent'),
-        createSwatch('Crisp White', cat.paletteHues.electric[2], 'Canvas'),
-        createSwatch('Pitch Black', cat.paletteHues.electric[3], 'Ink'),
-        createSwatch('Highlight Pop', cat.paletteHues.electric[4], 'Neutral'),
-      ],
+      swatches: buildSwatches(cat.paletteHues.electric, 'electric'),
     },
     {
       id: 'dark',
       name: 'Velvet Nocturne (Dark Mode)',
       theme: 'dark',
       description: 'Deep obsidian backdrop with luminous chromatic marks for nocturnal digital apps and luxury packaging.',
-      swatches: [
-        createSwatch('Luminous Glow', cat.paletteHues.dark[0], 'Primary'),
-        createSwatch('Cyber Gold', cat.paletteHues.dark[1], 'Accent'),
-        createSwatch('Obsidian Core', cat.paletteHues.dark[2], 'Canvas'),
-        createSwatch('Bright Star Text', cat.paletteHues.dark[3], 'Ink'),
-        createSwatch('Carbon Steel', cat.paletteHues.dark[4], 'Neutral'),
-      ],
+      swatches: buildSwatches(cat.paletteHues.dark, 'dark'),
     },
   ];
 }
@@ -408,7 +492,7 @@ export function generateLogoDirections(brandName: string, primaryColor: string, 
   <circle cx="200" cy="200" r="150" fill="none" stroke="${inkColor}" stroke-width="4" stroke-dasharray="4 8"/>
   <rect x="90" y="90" width="220" height="220" fill="none" stroke="${primaryColor}" stroke-width="12" rx="36"/>
   <circle cx="200" cy="140" r="32" fill="${primaryColor}"/>
-  <text x="200" y="245" font-family="'Syne', sans-serif" font-weight="800" font-size="96" fill="${inkColor}" text-anchor="middle" dominant-baseline="middle" letter-spacing="-4">${initials}</text>
+  <text x="200" y="245" font-family="'Syne', sans-serif" font-weight="800" font-size="96" fill="${inkColor}" text-anchor="middle" dominant-baseline="middle" letter-spacing="-4">${escapeHtml(initials)}</text>
   <line x1="120" y1="280" x2="280" y2="280" stroke="${primaryColor}" stroke-width="6"/>
   <text x="200" y="305" font-family="'Space Mono', monospace" font-size="12" fill="${inkColor}" text-anchor="middle" letter-spacing="4">FOUNDRY SPEC NO. 01</text>
 </svg>
@@ -425,7 +509,7 @@ export function generateLogoDirections(brandName: string, primaryColor: string, 
   <path d="M200 120 L206 142 L228 142 L210 156 L216 178 L200 164 L184 178 L190 156 L172 142 L194 142 Z" fill="${primaryColor}"/>
   <!-- Curved text approximation with styled elements -->
   <text x="200" y="95" font-family="'Space Mono', monospace" font-weight="700" font-size="14" fill="${inkColor}" text-anchor="middle" letter-spacing="6">★ ESTABLISHED ★</text>
-  <text x="200" y="225" font-family="'Fraunces', serif" font-weight="900" font-size="34" fill="${inkColor}" text-anchor="middle" letter-spacing="-1">${cleanName.slice(0, 14)}</text>
+  <text x="200" y="225" font-family="'Fraunces', serif" font-weight="900" font-size="34" fill="${inkColor}" text-anchor="middle" letter-spacing="-1">${escapeHtml(cleanName.slice(0, 14))}</text>
   <text x="200" y="258" font-family="'Space Mono', monospace" font-size="11" fill="${primaryColor}" text-anchor="middle" letter-spacing="4">AUTHENTIC ARCHIVE</text>
   <circle cx="200" cy="285" r="4" fill="${inkColor}"/>
   <text x="200" y="325" font-family="'Space Mono', monospace" font-size="12" fill="${inkColor}" text-anchor="middle" letter-spacing="5">MMXXV • STUDIO</text>
@@ -439,7 +523,7 @@ export function generateLogoDirections(brandName: string, primaryColor: string, 
   <!-- Minimal geometric anchor dot -->
   <circle cx="95" cy="155" r="14" fill="${primaryColor}"/>
   <rect x="80" y="180" width="240" height="6" fill="${primaryColor}"/>
-  <text x="95" y="155" font-family="'Syne', sans-serif" font-weight="800" font-size="44" fill="${inkColor}" text-anchor="start" dominant-baseline="middle" letter-spacing="-2">${cleanName.slice(0, 10)}</text>
+  <text x="95" y="155" font-family="'Syne', sans-serif" font-weight="800" font-size="44" fill="${inkColor}" text-anchor="start" dominant-baseline="middle" letter-spacing="-2">${escapeHtml(cleanName.slice(0, 10))}</text>
   <text x="95" y="220" font-family="'Plus Jakarta Sans', sans-serif" font-weight="600" font-size="14" fill="${inkColor}" text-anchor="start" letter-spacing="6">EDITION STANDARD</text>
   <text x="95" y="245" font-family="'Space Mono', monospace" font-size="10" fill="${primaryColor}" text-anchor="start" letter-spacing="2">REG. TRADEMARK // V.04</text>
   <!-- Architectural grid lines -->
@@ -459,7 +543,7 @@ export function generateLogoDirections(brandName: string, primaryColor: string, 
     <path d="M100 100 L200 100 C200 155.23 155.23 200 100 200 Z" fill="${primaryColor}"/>
     <circle cx="100" cy="100" r="28" fill="${canvasColor}" stroke="${inkColor}" stroke-width="6"/>
   </g>
-  <text x="200" y="325" font-family="'Syne', sans-serif" font-weight="800" font-size="22" fill="${inkColor}" text-anchor="middle" letter-spacing="4">${cleanName}</text>
+  <text x="200" y="325" font-family="'Syne', sans-serif" font-weight="800" font-size="22" fill="${inkColor}" text-anchor="middle" letter-spacing="4">${escapeHtml(cleanName)}</text>
   <text x="200" y="350" font-family="'Space Mono', monospace" font-size="10" fill="${primaryColor}" text-anchor="middle" letter-spacing="3">SYMBOLIC EMBLEM // MARK 04</text>
 </svg>
 `.trim();
