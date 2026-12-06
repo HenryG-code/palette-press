@@ -196,16 +196,16 @@ export const PaletteStudio: React.FC<PaletteStudioProps> = ({
                 </div>
 
                 <div className="pt-2 border-t border-[#EFECE1] flex items-center justify-between text-[10px] font-mono">
-                  <span className="text-[#8C827A]">WCAG Contrast</span>
-                  <span
-                    className={`font-bold px-1.5 py-0.5 rounded ${
-                      swatch.contrastOnDark === 'pass'
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    AA Tested
-                  </span>
+                                  <span className="text-[#8C827A]">WCAG Contrast</span>
+                                  <span
+                                    className={`font-bold px-1.5 py-0.5 rounded ${
+                                      swatch.contrastOnLight === 'pass'
+                                        ? 'bg-green-100 text-green-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    AA Tested
+                                  </span>
                 </div>
               </div>
             </div>

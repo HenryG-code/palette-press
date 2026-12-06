@@ -103,6 +103,7 @@ export function getContrastRatio(hex1: string, hex2: string): number {
 }
 
 // Helper to make a swatch with contrast tags
+// Using 4.5 as WCAG AA contrast threshold for accessibility
 function createSwatch(name: string, hex: string, role: ColorSwatch['role']): ColorSwatch {
   const rgb = hexToRgb(hex);
   const contrastWithWhite = getContrastRatio(hex, '#FFFFFF');
@@ -113,10 +114,10 @@ function createSwatch(name: string, hex: string, role: ColorSwatch['role']): Col
     hex,
     rgb: rgbToString(rgb.r, rgb.g, rgb.b),
     role,
-    // contrastOnLight: can this color be read as text on a light background? (vs white)
-    contrastOnLight: contrastWithWhite >= 3 ? 'pass' : 'fail',
-    // contrastOnDark: can this color be read as text on a dark background? (vs near-black)
-    contrastOnDark: contrastWithBlack >= 3 ? 'pass' : 'fail',
+    // contrastOnLight: can this color serve as a light background? (needs dark text)
+    contrastOnLight: contrastWithBlack >= 4.5 ? 'pass' : 'fail',
+    // contrastOnDark: can this color serve as a dark background? (needs light text)
+    contrastOnDark: contrastWithWhite >= 4.5 ? 'pass' : 'fail',
   };
 }
 
